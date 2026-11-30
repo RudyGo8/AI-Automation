@@ -46,6 +46,10 @@ testdata/
 
 # Development files
 docker-compose*.yml
+compose.*.yaml
+.env
+.env.*
+!.env.example
 deploy/
 # The dev image bundles its Chromium seccomp profile.
 !deploy/docker/browser/seccomp-chromium.json

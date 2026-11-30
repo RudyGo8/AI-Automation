@@ -1,0 +1,23 @@
+# 生产栈（docker compose）
+# 基于仓库根目录 Dockerfile 本地构建，容器内执行 dagu start-all。
+# VERSION 由 run.sh 从根目录 VERSION 文件读取后导出；手动执行 compose 时回退为 dev。
+services:
+  dagu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        LDFLAGS: "-X main.version=${VERSION:-dev}"
+    image: "dagu:${VERSION:-dev}"
+    command: ["dagu", "start-all"]
+    restart: unless-stopped
+    ports:
+      - "${DAGU_PORT:-8080}:8080"
+    environment:
+      - DAGU_HOST=0.0.0.0
+      - DAGU_PORT=8080
+    volumes:
+      - dagu-data:/var/lib/dagu
+
+volumes:
+  dagu-data:

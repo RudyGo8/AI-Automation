@@ -4,6 +4,8 @@ const path = require('path');
 const { EsbuildPlugin } = require('esbuild-loader');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
+const { DefinePlugin } = require('webpack');
+const fs = require('fs');
 
 module.exports = merge(common, {
   mode: 'production',
@@ -31,6 +33,11 @@ module.exports = merge(common, {
     ],
   },
   plugins: [
+    new DefinePlugin({
+      __APP_VERSION__: JSON.stringify(
+        fs.readFileSync(path.resolve(__dirname, '../VERSION'), 'utf8').trim()
+      ),
+    }),
     new HtmlWebpackPlugin({
       template: 'index.html',
       favicon: 'favicon.ico',

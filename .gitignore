@@ -36,6 +36,7 @@ __debug_bin*
 .serena
 
 # Local configuration files
+.env
 *.local.md
 *.local.json
 

@@ -1,0 +1,78 @@
+# 本地开发栈（docker compose）
+# 后端：Dockerfile.dev 的 go-builder 阶段，源码挂载后编译，改动 Go 代码自动重启。
+# 前端：Dockerfile.dev 的 ui-builder 阶段，webpack-dev-server 热重载。
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: go-builder
+    working_dir: /app
+    ports:
+      - "${DAGU_PORT:-8080}:8080"
+      # 前端共享 backend 的网络命名空间，因此 8081 也由 backend 发布。
+      - "8081:8081"
+    environment:
+      - DAGU_HOST=0.0.0.0
+      - DAGU_PORT=8080
+      - DAGU_HOME=/var/lib/dagu
+      - DAGU_DEBUG=true
+    volumes:
+      - .:/app
+      - dagu-dev-data:/var/lib/dagu
+      - go-build-cache:/root/.cache/go-build
+    command:
+      - /bin/sh
+      - -c
+      - |
+        stamp=/tmp/dagu.stamp
+        touch "$$stamp"
+        wait_change() {
+          while ! find . \( -name .git -o -name node_modules -o -name .local \) -prune -o \
+              \( -name '*.go' -o -name 'go.mod' -o -name 'go.sum' \) -newer "$$stamp" -print -quit |
+              grep -q .; do
+            sleep 2
+          done
+          touch "$$stamp"
+        }
+        while true; do
+          if ! go build -o /tmp/dagu ./cmd; then
+            echo "[dev] 编译失败，等待代码变化后重试"
+            wait_change
+            continue
+          fi
+          /tmp/dagu server &
+          server_pid=$!
+          echo "[dev] 后端已启动（PID $$server_pid），监听 :8080，修改 Go 代码后自动重启"
+          wait_change
+          kill "$$server_pid" 2>/dev/null || true
+          wait "$$server_pid" 2>/dev/null || true
+          echo "[dev] 检测到代码变化，重启后端"
+        done
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: ui-builder
+    working_dir: /app
+    # ui/webpack.dev.js 把 /api 代理到 http://localhost:8080，只有与 backend 共享
+    # 网络命名空间，容器内的 localhost:8080 才指向 backend。
+    network_mode: "service:backend"
+    depends_on:
+      - backend
+    environment:
+      # 绑定挂载的文件变更通知在 Docker Desktop 上不可靠，开启轮询。
+      - WATCHPACK_POLLING=true
+    volumes:
+      - ./ui:/app
+      - ui-node-modules:/app/node_modules
+    command:
+      - /bin/sh
+      - -c
+      - pnpm install --frozen-lockfile && exec pnpm dev --host 0.0.0.0
+
+volumes:
+  dagu-dev-data:
+  go-build-cache:
+  ui-node-modules:

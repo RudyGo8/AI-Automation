@@ -27,7 +27,9 @@ CONFIG_DIR=$(SCRIPT_DIR)/config
 
 # Local build settings
 BIN_DIR=$(SCRIPT_DIR)/.local/bin
-BUILD_VERSION=$(shell git describe --tags)
+# BUILD_VERSION comes from the root VERSION file; override it with
+# `make bin BUILD_VERSION=x.y.z` or the BUILD_VERSION environment variable.
+BUILD_VERSION ?= $(shell cat $(SCRIPT_DIR)/VERSION)
 LDFLAGS=-X 'main.version=$(BUILD_VERSION)'
 
 # Application name
@@ -251,6 +253,11 @@ certs: ${CERTS_DIR} ${SERVER_CERT_FILE} ${CLIENT_CERT_FILE} certs-check
 # build build the binary.
 .PHONY: build
 build: ui bin
+
+# version prints the build version.
+.PHONY: version
+version:
+	@echo $(BUILD_VERSION)
 
 # build-image build the docker image and push to the registry.
 # VERSION should be set via the argument as follows:
